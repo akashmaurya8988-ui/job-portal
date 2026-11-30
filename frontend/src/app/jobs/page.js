@@ -1,15 +1,18 @@
 "use client";
 
 import { Suspense, useEffect, useState } from "react";
-import { useSearchParams } from "next/navigation";
+import { useSearchParams, useRouter } from "next/navigation";
 import { apiFetch } from "@/lib/api";
 import JobCard from "@/components/JobCard";
-import { Search, MapPin, Filter, RotateCcw, Loader2, Briefcase } from "lucide-react";
+import { Search, MapPin, RotateCcw, Loader2, Briefcase } from "lucide-react";
 
 function JobsContent() {
   const searchParams = useSearchParams();
+  const router = useRouter();
+
   const [keyword, setKeyword] = useState(searchParams.get("q") || "");
   const [location, setLocation] = useState(searchParams.get("location") || "");
+  const [category, setCategory] = useState(searchParams.get("category") || "");
   const [jobType, setJobType] = useState("");
   const [experience, setExperience] = useState("");
   const [jobs, setJobs] = useState([]);
@@ -21,11 +24,13 @@ function JobsContent() {
       const params = new URLSearchParams();
       const qVal = overrides.q !== undefined ? overrides.q : keyword;
       const locVal = overrides.location !== undefined ? overrides.location : location;
+      const catVal = overrides.category !== undefined ? overrides.category : category;
       const typeVal = overrides.jobType !== undefined ? overrides.jobType : jobType;
       const expVal = overrides.experience !== undefined ? overrides.experience : experience;
 
       if (qVal.trim()) params.set("q", qVal.trim());
       if (locVal.trim()) params.set("location", locVal.trim());
+      if (catVal.trim()) params.set("category", catVal.trim());
       if (typeVal) params.set("jobType", typeVal);
       if (expVal) params.set("experience", expVal);
 
@@ -39,9 +44,16 @@ function JobsContent() {
     }
   };
 
+  // URL params (Homepage search ya Category click) change hone par auto-fetch
   useEffect(() => {
-    fetchJobs();
-  }, []);
+    const qParam = searchParams.get("q") || "";
+    const locParam = searchParams.get("location") || "";
+    const catParam = searchParams.get("category") || "";
+    setKeyword(qParam);
+    setLocation(locParam);
+    setCategory(catParam);
+    fetchJobs({ q: qParam, location: locParam, category: catParam });
+  }, [searchParams]);
 
   const handleSearchSubmit = (e) => {
     e.preventDefault();
@@ -51,18 +63,19 @@ function JobsContent() {
   const handleReset = () => {
     setKeyword("");
     setLocation("");
+    setCategory("");
     setJobType("");
     setExperience("");
-    fetchJobs({ q: "", location: "", jobType: "", experience: "" });
+    router.push("/jobs");
+    fetchJobs({ q: "", location: "", category: "", jobType: "", experience: "" });
   };
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
-      {/* Header & Search */}
       <div className="mb-10">
         <h1 className="text-3xl font-extrabold text-slate-900">Find Your Next Role</h1>
         <p className="text-sm text-slate-600 mt-1">
-          Search across verified openings by title, skills, location, or experience.
+          Search across verified openings by skill, title, city, or experience.
         </p>
 
         <form
@@ -75,7 +88,7 @@ function JobsContent() {
               type="text"
               value={keyword}
               onChange={(e) => setKeyword(e.target.value)}
-              placeholder="Title, skill, or company..."
+              placeholder="Skill, job title, or company (e.g. React)..."
               className="w-full pl-10 pr-3 py-2.5 rounded-xl border border-slate-300 bg-white text-black placeholder:text-slate-400 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
             />
           </div>
@@ -86,7 +99,7 @@ function JobsContent() {
               type="text"
               value={location}
               onChange={(e) => setLocation(e.target.value)}
-              placeholder="Location..."
+              placeholder="City or Remote (e.g. Bengaluru)..."
               className="w-full pl-10 pr-3 py-2.5 rounded-xl border border-slate-300 bg-white text-black placeholder:text-slate-400 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
             />
           </div>
@@ -94,7 +107,10 @@ function JobsContent() {
           <div className="md:col-span-2">
             <select
               value={jobType}
-              onChange={(e) => setJobType(e.target.value)}
+              onChange={(e) => {
+                setJobType(e.target.value);
+                fetchJobs({ jobType: e.target.value });
+              }}
               className="w-full px-3 py-2.5 rounded-xl border border-slate-300 bg-white text-black text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
             >
               <option value="">All Types</option>
@@ -108,29 +124,32 @@ function JobsContent() {
           <div className="md:col-span-2">
             <select
               value={experience}
-              onChange={(e) => setExperience(e.target.value)}
+              onChange={(e) => {
+                setExperience(e.target.value);
+                fetchJobs({ experience: e.target.value });
+              }}
               className="w-full px-3 py-2.5 rounded-xl border border-slate-300 bg-white text-black text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
             >
               <option value="">All Exp</option>
               <option value="Fresher">Fresher</option>
               <option value="0-2 Years">0-2 Years</option>
+              <option value="1-3 Years">1-3 Years</option>
               <option value="2-5 Years">2-5 Years</option>
-              <option value="5+ Years">5+ Years</option>
             </select>
           </div>
 
-          <div className="md:col-span-1 flex gap-2">
+          <div className="md:col-span-1">
             <button
               type="submit"
-              className="w-full py-2.5 px-4 bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold rounded-xl transition flex items-center justify-center"
-              title="Apply Filters"
+              className="w-full py-2.5 px-4 bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold rounded-xl transition flex items-center justify-center gap-1.5"
             >
-              <Filter className="w-4 h-4" />
+              <Search className="w-4 h-4" />
+              <span className="md:hidden">Search</span>
             </button>
           </div>
         </form>
 
-        {(keyword || location || jobType || experience) && (
+        {(keyword || location || category || jobType || experience) && (
           <button
             type="button"
             onClick={handleReset}
@@ -142,7 +161,6 @@ function JobsContent() {
         )}
       </div>
 
-      {/* Results */}
       {loading ? (
         <div className="py-16 flex flex-col items-center justify-center text-slate-500 gap-2">
           <Loader2 className="w-7 h-7 animate-spin text-blue-600" />
@@ -153,7 +171,7 @@ function JobsContent() {
           <Briefcase className="w-10 h-10 text-slate-400 mx-auto mb-3" />
           <h2 className="text-base font-bold text-slate-900">No matching jobs found</h2>
           <p className="text-sm text-slate-500 mt-1">
-            Try clearing filters or searching a different keyword.
+            Try clearing filters or searching a different skill or city.
           </p>
         </div>
       ) : (
