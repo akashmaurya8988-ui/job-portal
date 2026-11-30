@@ -25,6 +25,17 @@ app.use(
 app.use(express.json());
 app.use("/uploads", express.static(path.join(__dirname, "../uploads")));
 
+// Root Route (Fixes "API route not found" on localhost:5000/ and Render /)
+app.get("/", (req, res) => {
+  res.status(200).json({
+    success: true,
+    message: "Welcome to JobConnect Backend API!",
+    healthCheck: "/api/health",
+    jobsEndpoint: "/api/jobs",
+  });
+});
+
+// Health Check
 app.get("/api/health", (req, res) => {
   res.status(200).json({
     success: true,
