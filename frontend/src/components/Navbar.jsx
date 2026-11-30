@@ -1,16 +1,45 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { Briefcase, Menu, X, LogOut, UserCircle, LayoutDashboard } from "lucide-react";
+import { collection, query, where, onSnapshot } from "firebase/firestore";
+import { db } from "@/lib/firebase";
+import { Briefcase, Menu, X, LogOut, UserCircle, LayoutDashboard, Bell } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
 
 export default function Navbar() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [unreadCount, setUnreadCount] = useState(0);
   const pathname = usePathname();
   const router = useRouter();
   const { user, userData, loading, logout } = useAuth();
+
+  // Real-time unread notifications listener
+  useEffect(() => {
+    if (!user?.uid) {
+      setUnreadCount(0);
+      return;
+    }
+
+    const q = query(
+      collection(db, "notifications"),
+      where("userId", "==", user.uid),
+      where("isRead", "==", false)
+    );
+
+    const unsubscribe = onSnapshot(
+      q,
+      (snapshot) => {
+        setUnreadCount(snapshot.size);
+      },
+      (err) => {
+        console.error("Notification listener error:", err);
+      }
+    );
+
+    return () => unsubscribe();
+  }, [user?.uid]);
 
   const handleLogout = async () => {
     await logout();
@@ -69,6 +98,20 @@ export default function Navbar() {
               <div className="w-24 h-9 bg-slate-100 animate-pulse rounded-xl" />
             ) : user ? (
               <div className="flex items-center gap-2.5">
+                {/* Real-time Notification Bell */}
+                <Link
+                  href="/notifications"
+                  className="relative p-2 rounded-xl text-slate-600 hover:bg-slate-100 hover:text-blue-600 transition"
+                  aria-label="Notifications"
+                >
+                  <Bell className="w-5 h-5" />
+                  {unreadCount > 0 && (
+                    <span className="absolute -top-0.5 -right-0.5 min-w-[18px] h-[18px] px-1 rounded-full bg-red-600 text-white text-[10px] font-bold flex items-center justify-center">
+                      {unreadCount > 9 ? "9+" : unreadCount}
+                    </span>
+                  )}
+                </Link>
+
                 <Link
                   href={dashboardHref}
                   className="inline-flex items-center gap-1.5 px-3.5 py-2 text-sm font-semibold text-blue-600 bg-blue-50 hover:bg-blue-100 rounded-xl transition"
@@ -76,6 +119,7 @@ export default function Navbar() {
                   <LayoutDashboard className="w-4 h-4" />
                   Dashboard
                 </Link>
+
                 <div className="flex items-center gap-2 px-3 py-1.5 bg-slate-100 rounded-xl text-sm font-medium text-slate-700">
                   <UserCircle className="w-4 h-4 text-slate-500" />
                   <span className="max-w-[120px] truncate">
@@ -87,6 +131,7 @@ export default function Navbar() {
                     </span>
                   )}
                 </div>
+
                 <button
                   type="button"
                   onClick={handleLogout}
@@ -144,6 +189,13 @@ export default function Navbar() {
           <div className="pt-3 border-t border-slate-100 flex flex-col gap-2">
             {user ? (
               <>
+                <Link
+                  href="/notifications"
+                  onClick={() => setMobileMenuOpen(false)}
+                  className="w-full text-center px-4 py-2.5 text-sm font-semibold text-slate-700 bg-slate-100 rounded-xl"
+                >
+                  Notifications ({unreadCount} unread)
+                </Link>
                 <Link
                   href={dashboardHref}
                   onClick={() => setMobileMenuOpen(false)}

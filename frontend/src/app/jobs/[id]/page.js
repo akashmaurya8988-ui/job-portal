@@ -3,8 +3,8 @@
 import { useEffect, useState } from "react";
 import { useParams } from "next/navigation";
 import Link from "next/link";
-import { ref, uploadBytes, getDownloadURL } from "firebase/storage";
-import { storage } from "@/lib/firebase";
+import { doc, onSnapshot } from "firebase/firestore";
+import { auth, db } from "@/lib/firebase";
 import { apiFetch } from "@/lib/api";
 import { useAuth } from "@/context/AuthContext";
 import {
@@ -21,6 +21,8 @@ import {
   Send,
 } from "lucide-react";
 
+const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000/api";
+
 export default function JobDetailsPage() {
   const { id } = useParams();
   const { user, userData } = useAuth();
@@ -35,19 +37,26 @@ export default function JobDetailsPage() {
   const [applyError, setApplyError] = useState("");
   const [appliedSuccess, setAppliedSuccess] = useState(false);
 
+  // Real-time Firestore listener for job details & live available seats
   useEffect(() => {
     if (!id) return;
-    const loadJob = async () => {
-      try {
-        const data = await apiFetch(`/jobs/${id}`);
-        setJob(data.job);
-      } catch (err) {
-        setError(err.message || "Job not found");
-      } finally {
+    const unsub = onSnapshot(
+      doc(db, "jobs", id),
+      (docSnap) => {
+        if (docSnap.exists()) {
+          setJob({ jobId: docSnap.id, ...docSnap.data() });
+          setError("");
+        } else {
+          setError("Job not found");
+        }
+        setLoading(false);
+      },
+      (err) => {
+        setError(err.message || "Failed to load job");
         setLoading(false);
       }
-    };
-    loadJob();
+    );
+    return () => unsub();
   }, [id]);
 
   const handleFileChange = (e) => {
@@ -80,20 +89,30 @@ export default function JobDetailsPage() {
 
     setApplying(true);
     try {
-      // 1. Upload PDF to Firebase Storage
-      const storageRef = ref(
-        storage,
-        `resumes/${user.uid}/${Date.now()}_${resumeFile.name}`
-      );
-      await uploadBytes(storageRef, resumeFile);
-      const resumeUrl = await getDownloadURL(storageRef);
+      // 1. Upload PDF to Express Backend (Multer)
+      const token = await auth.currentUser.getIdToken();
+      const formData = new FormData();
+      formData.append("resume", resumeFile);
+
+      const uploadRes = await fetch(`${API_URL}/upload/resume`, {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
+        body: formData,
+      });
+
+      const uploadData = await uploadRes.json();
+      if (!uploadRes.ok) {
+        throw new Error(uploadData.message || "Failed to upload resume");
+      }
 
       // 2. Submit application to Express REST API
       await apiFetch("/applications", {
         method: "POST",
         body: JSON.stringify({
           jobId: job.jobId,
-          resumeUrl,
+          resumeUrl: uploadData.resumeUrl,
           coverLetter,
         }),
       });
@@ -168,6 +187,9 @@ export default function JobDetailsPage() {
               <span className="flex items-center gap-1.5">
                 <Clock className="w-4 h-4 text-slate-400" />
                 Exp: {job.experience}
+              </span>
+              <span className="flex items-center gap-1.5 text-blue-700 font-semibold">
+                {job.openings ?? 1} Seats Available (Live)
               </span>
             </div>
           </div>

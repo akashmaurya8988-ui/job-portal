@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { collection, query, where, onSnapshot } from "firebase/firestore";
+import { db } from "@/lib/firebase";
 import ProtectedRoute from "@/components/ProtectedRoute";
 import DashboardSidebar from "@/components/DashboardSidebar";
 import { useAuth } from "@/context/AuthContext";
@@ -12,27 +14,40 @@ export default function NotificationsPage() {
   const [notifications, setNotifications] = useState([]);
   const [loading, setLoading] = useState(true);
 
+  // Real-time Firestore listener for live notifications
   useEffect(() => {
-    if (!user) return;
-    const loadNotifications = async () => {
-      try {
-        const data = await apiFetch("/notifications");
-        setNotifications(data.notifications || []);
-      } catch (err) {
-        console.error("Failed to fetch notifications:", err.message);
-      } finally {
+    if (!user?.uid) return;
+
+    const q = query(
+      collection(db, "notifications"),
+      where("userId", "==", user.uid)
+    );
+
+    const unsubscribe = onSnapshot(
+      q,
+      (snapshot) => {
+        const list = snapshot.docs
+          .map((doc) => ({
+            notificationId: doc.id,
+            ...doc.data(),
+          }))
+          .sort((a, b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0));
+
+        setNotifications(list);
+        setLoading(false);
+      },
+      (err) => {
+        console.error("Failed to listen to notifications:", err);
         setLoading(false);
       }
-    };
-    loadNotifications();
-  }, [user]);
+    );
+
+    return () => unsubscribe();
+  }, [user?.uid]);
 
   const markAsRead = async (id) => {
     try {
       await apiFetch(`/notifications/${id}/read`, { method: "PATCH" });
-      setNotifications((prev) =>
-        prev.map((n) => (n.notificationId === id ? { ...n, isRead: true } : n))
-      );
     } catch (err) {
       console.error(err.message);
     }
@@ -41,7 +56,6 @@ export default function NotificationsPage() {
   const markAllAsRead = async () => {
     try {
       await apiFetch("/notifications/read-all", { method: "PATCH" });
-      setNotifications((prev) => prev.map((n) => ({ ...n, isRead: true })));
     } catch (err) {
       console.error(err.message);
     }
@@ -58,7 +72,9 @@ export default function NotificationsPage() {
           <div className="flex-1 bg-white rounded-2xl border border-slate-200 p-6 sm:p-8 shadow-sm">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
               <div>
-                <h1 className="text-2xl font-extrabold text-slate-900">Notifications</h1>
+                <h1 className="text-2xl font-extrabold text-slate-900">
+                  Real-Time Notifications
+                </h1>
                 <p className="text-sm text-slate-600 mt-1">
                   You have {unreadCount} unread notification{unreadCount === 1 ? "" : "s"}
                 </p>
@@ -76,7 +92,7 @@ export default function NotificationsPage() {
             </div>
 
             {loading ? (
-              <p className="text-sm text-slate-500">Loading notifications...</p>
+              <p className="text-sm text-slate-500">Loading live notifications...</p>
             ) : notifications.length === 0 ? (
               <div className="text-center py-12 bg-slate-50 rounded-xl border border-dashed border-slate-200">
                 <Bell className="w-10 h-10 text-slate-400 mx-auto mb-3" />

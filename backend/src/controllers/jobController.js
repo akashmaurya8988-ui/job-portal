@@ -9,6 +9,7 @@ const starterJobs = [
     salary: "₹8 - ₹14 LPA",
     jobType: "Full-Time",
     experience: "0-2 Years",
+    openings: 4,
     skills: ["React.js", "Next.js", "Tailwind CSS", "JavaScript"],
     category: "Software Development",
   },
@@ -20,6 +21,7 @@ const starterJobs = [
     salary: "₹10 - ₹16 LPA",
     jobType: "Full-Time",
     experience: "1-3 Years",
+    openings: 3,
     skills: ["Node.js", "Express.js", "REST APIs", "Firebase"],
     category: "Software Development",
   },
@@ -31,6 +33,7 @@ const starterJobs = [
     salary: "₹25,000 / month",
     jobType: "Internship",
     experience: "Fresher",
+    openings: 5,
     skills: ["Python", "Machine Learning", "NLP"],
     category: "Data Science & AI",
   },
@@ -42,6 +45,7 @@ const starterJobs = [
     salary: "₹6 - ₹11 LPA",
     jobType: "Full-Time",
     experience: "0-2 Years",
+    openings: 2,
     skills: ["Figma", "Design Systems", "UI/UX", "Prototyping"],
     category: "UI/UX & Product Design",
   },
@@ -53,6 +57,7 @@ const starterJobs = [
     salary: "₹9 - ₹15 LPA",
     jobType: "Full-Time",
     experience: "0-2 Years",
+    openings: 3,
     skills: ["Next.js", "React", "Express.js", "Firebase"],
     category: "Software Development",
   },
@@ -64,19 +69,19 @@ const starterJobs = [
     salary: "₹5 - ₹8 LPA",
     jobType: "Full-Time",
     experience: "Fresher",
+    openings: 6,
     skills: ["SQL", "Python", "Excel", "Data Analysis"],
     category: "Data Science & AI",
   },
 ];
 
-// GET /api/jobs (Public with smart skill + city search)
+// GET /api/jobs
 const getAllJobs = async (req, res) => {
   try {
     const { q, location, jobType, experience, category, recruiterId } = req.query;
 
     let snapshot = await db.collection("jobs").get();
 
-    // Agar Firestore jobs collection bilkul khali hai to starter jobs auto-seed karein
     if (snapshot.empty) {
       const batch = db.batch();
       starterJobs.forEach((item) => {
@@ -107,7 +112,6 @@ const getAllJobs = async (req, res) => {
       jobs = jobs.filter((job) => job.status === "approved");
     }
 
-    // Smart keyword / skill search (title, company, skills, description, category)
     if (q && q.trim()) {
       const words = q.toLowerCase().trim().split(/[\s,]+/).filter(Boolean);
       jobs = jobs.filter((job) => {
@@ -117,24 +121,21 @@ const getAllJobs = async (req, res) => {
         const searchable = `${job.title || ""} ${job.companyName || ""} ${
           job.description || ""
         } ${job.category || ""} ${skillsText}`.toLowerCase();
-
         return words.every((word) => searchable.includes(word));
       });
     }
 
-    // Smart city / location search
     if (location && location.trim()) {
       const loc = location.toLowerCase().trim();
-      jobs = jobs.filter((job) =>
-        (job.location || "").toLowerCase().includes(loc)
-      );
+      jobs = jobs.filter((job) => (job.location || "").toLowerCase().includes(loc));
     }
 
     if (category && category.trim()) {
       const cat = category.toLowerCase().trim();
-      jobs = jobs.filter((job) =>
-        (job.category || "").toLowerCase().includes(cat) ||
-        (job.title || "").toLowerCase().includes(cat)
+      jobs = jobs.filter(
+        (job) =>
+          (job.category || "").toLowerCase().includes(cat) ||
+          (job.title || "").toLowerCase().includes(cat)
       );
     }
 
@@ -181,7 +182,7 @@ const getJobById = async (req, res) => {
   }
 };
 
-// POST /api/jobs (Protected: Recruiter or Admin)
+// POST /api/jobs
 const createJob = async (req, res) => {
   try {
     const {
@@ -191,6 +192,7 @@ const createJob = async (req, res) => {
       salary,
       jobType,
       experience,
+      openings,
       skills,
       category,
       companyId,
@@ -216,6 +218,7 @@ const createJob = async (req, res) => {
       salary: salary.trim(),
       jobType,
       experience: experience || "Fresher",
+      openings: Math.max(1, parseInt(openings, 10) || 1),
       category: category || "Software Development",
       skills: Array.isArray(skills) ? skills : [],
       status: "approved",

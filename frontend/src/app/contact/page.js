@@ -1,17 +1,36 @@
 "use client";
 
 import { useState } from "react";
-import { Mail, MapPin, Phone, CheckCircle2 } from "lucide-react";
+import { apiFetch } from "@/lib/api";
+import { Mail, MapPin, Phone, CheckCircle2, AlertCircle, Loader2 } from "lucide-react";
 
 export default function ContactPage() {
   const [form, setForm] = useState({ name: "", email: "", message: "" });
   const [submitted, setSubmitted] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
-    if (!form.name.trim() || !form.email.trim() || !form.message.trim()) return;
-    setSubmitted(true);
-    setForm({ name: "", email: "", message: "" });
+    setError("");
+    if (!form.name.trim() || !form.email.trim() || !form.message.trim()) {
+      setError("Please fill in your name, email, and message.");
+      return;
+    }
+
+    setLoading(true);
+    try {
+      await apiFetch("/contact", {
+        method: "POST",
+        body: JSON.stringify(form),
+      });
+      setSubmitted(true);
+      setForm({ name: "", email: "", message: "" });
+    } catch (err) {
+      setError(err.message || "Failed to send message.");
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (
@@ -26,7 +45,6 @@ export default function ContactPage() {
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-5 gap-8">
-        {/* Contact Details */}
         <div className="md:col-span-2 bg-slate-900 text-white rounded-2xl p-8 space-y-6">
           <h2 className="text-xl font-bold">Contact Information</h2>
           <div className="space-y-4 text-sm text-slate-300">
@@ -45,12 +63,27 @@ export default function ContactPage() {
           </div>
         </div>
 
-        {/* Contact Form */}
         <div className="md:col-span-3 bg-white rounded-2xl border border-slate-200 p-8 shadow-sm">
+          {error && (
+            <div className="mb-4 flex items-center gap-2.5 bg-red-50 text-red-700 border border-red-200 rounded-xl p-3.5 text-sm">
+              <AlertCircle className="w-4 h-4 shrink-0" />
+              <span>{error}</span>
+            </div>
+          )}
+
           {submitted ? (
-            <div className="flex items-center gap-3 bg-emerald-50 text-emerald-700 border border-emerald-200 rounded-xl p-4 text-sm font-medium">
-              <CheckCircle2 className="w-5 h-5 shrink-0" />
-              <span>Thank you! Your message has been received.</span>
+            <div className="space-y-4">
+              <div className="flex items-center gap-3 bg-emerald-50 text-emerald-700 border border-emerald-200 rounded-xl p-4 text-sm font-medium">
+                <CheckCircle2 className="w-5 h-5 shrink-0" />
+                <span>Thank you! Your message has been saved to Firebase in real time.</span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setSubmitted(false)}
+                className="text-sm font-semibold text-blue-600 hover:underline"
+              >
+                Send another message
+              </button>
             </div>
           ) : (
             <form onSubmit={handleSubmit} className="space-y-4">
@@ -95,9 +128,17 @@ export default function ContactPage() {
               </div>
               <button
                 type="submit"
-                className="w-full py-3 bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold rounded-xl transition"
+                disabled={loading}
+                className="w-full py-3 bg-blue-600 hover:bg-blue-700 disabled:bg-blue-400 text-white text-sm font-semibold rounded-xl transition flex items-center justify-center gap-2"
               >
-                Send Message
+                {loading ? (
+                  <>
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                    Sending...
+                  </>
+                ) : (
+                  "Send Message"
+                )}
               </button>
             </form>
           )}

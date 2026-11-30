@@ -12,6 +12,7 @@ const applicationRoutes = require("./routes/applicationRoutes");
 const adminRoutes = require("./routes/adminRoutes");
 const uploadRoutes = require("./routes/uploadRoutes");
 const notificationRoutes = require("./routes/notificationRoutes");
+const contactRoutes = require("./routes/contactRoutes");
 
 const app = express();
 const PORT = process.env.PORT || 5000;
@@ -25,7 +26,6 @@ app.use(
 app.use(express.json());
 app.use("/uploads", express.static(path.join(__dirname, "../uploads")));
 
-// Root Route (Fixes "API route not found" on localhost:5000/ and Render /)
 app.get("/", (req, res) => {
   res.status(200).json({
     success: true,
@@ -35,7 +35,6 @@ app.get("/", (req, res) => {
   });
 });
 
-// Health Check
 app.get("/api/health", (req, res) => {
   res.status(200).json({
     success: true,
@@ -51,6 +50,7 @@ app.use("/api/applications", applicationRoutes);
 app.use("/api/admin", adminRoutes);
 app.use("/api/upload", uploadRoutes);
 app.use("/api/notifications", notificationRoutes);
+app.use("/api/contact", contactRoutes);
 
 app.use((err, req, res, next) => {
   if (err) {

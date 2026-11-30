@@ -1,11 +1,12 @@
 import Link from "next/link";
-import { MapPin, Clock, IndianRupee, ArrowRight } from "lucide-react";
+import { MapPin, Clock, IndianRupee, ArrowRight, Users } from "lucide-react";
 
 export default function JobCard({ job }) {
   const id = job.jobId || job.id;
   const initials =
     job.companyInitials ||
     (job.companyName ? job.companyName.slice(0, 2).toUpperCase() : "JC");
+  const seats = job.openings ?? 1;
 
   return (
     <div className="bg-white rounded-2xl border border-slate-200 p-6 hover:shadow-lg hover:border-blue-200 transition flex flex-col justify-between">
@@ -36,9 +37,9 @@ export default function JobCard({ job }) {
             <IndianRupee className="w-3.5 h-3.5 text-slate-400" />
             {job.salary}
           </span>
-          <span className="flex items-center gap-1">
-            <Clock className="w-3.5 h-3.5 text-slate-400" />
-            {job.postedAt || "Recently"}
+          <span className="flex items-center gap-1 text-blue-700 font-semibold">
+            <Users className="w-3.5 h-3.5 text-blue-600" />
+            {seats} {seats === 1 ? "Seat" : "Seats"} Open
           </span>
         </div>
 
