@@ -11,6 +11,7 @@ import {
   Bell,
   Users,
   ShieldCheck,
+  Sparkles,
 } from "lucide-react";
 
 export default function DashboardSidebar({ role = "student" }) {
@@ -19,6 +20,7 @@ export default function DashboardSidebar({ role = "student" }) {
   const menus = {
     student: [
       { name: "Overview", href: "/dashboard/student", icon: LayoutDashboard },
+      { name: "Career AI", href: "/dashboard/student/career-ai", icon: Sparkles, isAi: true },
       { name: "My Profile", href: "/dashboard/student/profile", icon: User },
       { name: "My Applications", href: "/dashboard/student/applications", icon: FileText },
       { name: "Browse Jobs", href: "/jobs", icon: Briefcase },
@@ -56,10 +58,12 @@ export default function DashboardSidebar({ role = "student" }) {
                 className={`flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium whitespace-nowrap transition ${
                   isActive
                     ? "bg-blue-600 text-white shadow-sm"
+                    : item.isAi
+                    ? "text-indigo-700 bg-indigo-50/70 hover:bg-indigo-100"
                     : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"
                 }`}
               >
-                <Icon className="w-4 h-4 shrink-0" />
+                <Icon className={`w-4 h-4 shrink-0 ${item.isAi && !isActive ? "text-indigo-600" : ""}`} />
                 <span>{item.name}</span>
               </Link>
             );
